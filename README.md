@@ -2,7 +2,7 @@
 
 A GrapesJS plugin that integrates [SenangWebs Animations (SWA)](https://github.com/a-hakim/senangwebs-animations) to provide smooth, customizable scroll animations for your components.
 
-[DEMO](https://github.com/a-hakim/grapesjs-animations)
+![GrapesJS Animations](https://raw.githubusercontent.com/a-hakim/grapesjs-animations/master/preview.png)
 
 ---
 
