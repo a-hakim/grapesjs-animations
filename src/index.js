@@ -21,24 +21,43 @@ export default (editor, opts = {}) => {
   });
 
   // Inject SWA CSS into canvas
-  editor.on('load', () => {
-      const style = document.createElement('style');
-      style.id = 'swa-animations-css';
-      style.innerHTML = `
+  const injectCSS = () => {
+    const canvas = editor.Canvas;
+    if (!canvas) return;
+
+    const style = document.createElement('style');
+    style.id = 'swa-animations-css';
+    style.innerHTML = `
 /* SenangWebs Animations (SWA) - Canvas Styles */
-/* @see https://github.com/a-hakim/senangwebs-animations */
 
 /* Base Animation Settings */
 [data-swa] {
   animation-duration: 600ms;
-  animation-fill-mode: both;
   animation-timing-function: ease-out;
+}
+
+/* Only apply fill-mode when an animation is actually selected */
+[data-swa]:not([data-swa=""]) {
+  animation-fill-mode: both;
+}
+
+/* Ensure visibility during selection/hover in editor to prevent "lost" components */
+.gjs-selected[data-swa],
+.gjs-hovered[data-swa] {
+  animation-play-state: running !important;
+}
+
+/* Safety: if animation-name is none/empty, ensure visible */
+[data-swa][style*="animation-name: none"],
+[data-swa][style*="animation-name:none"] {
+  opacity: 1 !important;
+  transform: none !important;
 }
 
 /* ==========================================================================
    FADE ANIMATIONS
    ========================================================================== */
-
+/* ... existing animations ... */
 @keyframes sw-fade {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -215,12 +234,43 @@ export default (editor, opts = {}) => {
   to { opacity: 1; transform: scale3d(1, 1, 1); }
 }
 .sw-bounce-out { animation-name: sw-bounce-out; }
-      `;
-      
-      // Inject into canvas
-      const canvasBody = editor.Canvas.getBody();
-      if (canvasBody && !canvasBody.querySelector('#swa-animations-css')) {
-        canvasBody.appendChild(style);
+    `;
+
+    // Try to append to body, fall back to head if needed
+    const body = canvas.getBody();
+    if (body) {
+      if (!body.querySelector('#swa-animations-css')) {
+        body.appendChild(style);
       }
-  });
+    } else {
+      // If body not available, listen for load or try head
+      const head = canvas.getHead();
+      if (head && !head.querySelector('#swa-animations-css')) {
+        head.appendChild(style);
+      }
+    }
+  };
+
+  // Multiple injection points for reliability
+  editor.on('load', injectCSS);
+  editor.on('canvas:ready', injectCSS);
+  
+  // Immediate check if already loaded
+  if (editor.Canvas && editor.Canvas.getBody()) {
+    injectCSS();
+  }
+
+  // Expose public API
+  const api = {
+    /**
+     * Manually inject the SWA animations CSS into the GrapesJS canvas
+     * Useful for forcing re-injection or handling edge cases
+     */
+    injectAnimationCSS: injectCSS
+  };
+
+  // Store API on editor instance for easy access
+  editor.SWA = api;
+
+  return api;
 };

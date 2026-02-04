@@ -7,37 +7,57 @@ export default (editor) => {
   const easingOptions = easings.map(e => ({ id: e.id, name: e.label }));
 
   // Helper to sync classes and attributes
+  let timeout;
   const updateAnimation = (component) => {
-    const attrs = component.get('attributes');
-    const anim = attrs['data-swa'];
+    if (timeout) clearTimeout(timeout);
     
-    // Remove all existing sw-* animation classes
-    const classes = component.getClasses();
-    const newClasses = classes.filter(c => !c.startsWith('sw-'));
-    
-    if (anim) {
-      newClasses.push(`sw-${anim}`);
-    }
-    
-    component.setClass(newClasses);
-    
-    // Trigger replay
-    editor.runCommand('swa-replay', { component });
+    timeout = setTimeout(() => {
+      const attrs = component.get('attributes');
+      const anim = attrs['data-swa'];
+      
+      // Remove all existing sw-* animation classes
+      const classes = component.getClasses();
+      const newClasses = classes.filter(c => !c.startsWith('sw-'));
+      
+      if (anim) {
+        newClasses.push(`sw-${anim}`);
+      }
+      
+      component.setClass(newClasses);
+      
+      // Trigger replay
+      editor.runCommand('swa-replay', { component });
+    }, 50); // Small debounce to catch multiple attribute changes
   };
 
-  // Custom button trait type for replay
-  editor.TraitManager.addType('swa-button', {
+  // Custom buttons trait type for replay and clear
+  editor.TraitManager.addType('swa-buttons', {
     noLabel: true,
-    createInput({ trait }) {
-      const el = document.createElement('button');
-      el.textContent = trait.get('text') || trait.get('label');
-      el.className = 'gjs-btn gjs-btn-prim';
-      el.style.width = '100%';
+    createInput() {
+      const el = document.createElement('div');
+      el.style.display = 'flex';
+      el.style.gap = '5px';
       el.style.marginBottom = '10px';
-      el.addEventListener('click', () => {
-        const command = trait.get('command');
-        if (command) editor.runCommand(command);
-      });
+
+      const btnReplay = document.createElement('button');
+      btnReplay.innerHTML = 'Replay';
+      btnReplay.className = 'gjs-btn-prim';
+      btnReplay.style.width = '100%';
+      btnReplay.style.flex = '1';
+      btnReplay.style.cursor = 'pointer';
+      btnReplay.addEventListener('click', () => editor.runCommand('swa-replay'));
+
+      const btnClear = document.createElement('button');
+      btnClear.innerHTML = 'Clear';
+      btnClear.className = 'gjs-btn-prim'; // Or maybe a different class if available
+      btnClear.style.width = '100%';
+      btnClear.style.flex = '1';
+      btnClear.style.cursor = 'pointer';
+      btnClear.style.backgroundColor = '#d9534f'; // red-ish to indicate destructive/clear action
+      btnClear.addEventListener('click', () => editor.runCommand('swa-clear'));
+
+      el.appendChild(btnReplay);
+      el.appendChild(btnClear);
       return el;
     }
   });
@@ -48,6 +68,8 @@ export default (editor) => {
     // Check if we already have the Animation trait
     if (currentTraits.where({ name: 'data-swa' }).length) return;
 
+    const animationCategory = { id: 'animation', label: 'Animation', open: false };
+
     model.get('traits').add([
       // Animation Selection
       {
@@ -55,7 +77,7 @@ export default (editor) => {
         label: 'Animation',
         name: 'data-swa',
         options: animationOptions,
-        category: 'Animation',
+        category: animationCategory,
       },
       // Duration
       {
@@ -64,7 +86,7 @@ export default (editor) => {
         name: 'data-swa-duration',
         placeholder: '600',
         min: 0,
-        category: 'Animation',
+        category: animationCategory,
       },
       // Delay
       {
@@ -73,7 +95,7 @@ export default (editor) => {
         name: 'data-swa-delay',
         placeholder: '0',
         min: 0,
-        category: 'Animation',
+        category: animationCategory,
       },
       // Offset
       {
@@ -82,7 +104,7 @@ export default (editor) => {
         name: 'data-swa-offset',
         placeholder: '120',
         min: 0,
-        category: 'Animation',
+        category: animationCategory,
       },
       // Easing
       {
@@ -90,7 +112,7 @@ export default (editor) => {
         label: 'Easing',
         name: 'data-swa-easing',
         options: easingOptions,
-        category: 'Animation',
+        category: animationCategory,
       },
       // Anchor Placement
       {
@@ -98,7 +120,7 @@ export default (editor) => {
         label: 'Anchor',
         name: 'data-swa-anchor-placement',
         options: anchorOptions,
-        category: 'Animation',
+        category: animationCategory,
       },
       // Once
       {
@@ -107,7 +129,7 @@ export default (editor) => {
         name: 'data-swa-once',
         valueTrue: 'true',
         valueFalse: 'false',
-        category: 'Animation',
+        category: animationCategory,
       },
       // Mirror
       {
@@ -116,15 +138,12 @@ export default (editor) => {
         name: 'data-swa-mirror',
         valueTrue: 'true',
         valueFalse: 'false',
-        category: 'Animation',
+        category: animationCategory,
       },
-      // Replay Button
+      // Replay & Clear Buttons
       {
-        type: 'swa-button',
-        label: 'Replay Animation',
-        text: 'Replay',
-        command: 'swa-replay',
-        category: 'Animation',
+        type: 'swa-buttons',
+        category: animationCategory,
       }
     ]);
   });
